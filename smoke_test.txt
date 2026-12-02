@@ -1,0 +1,62 @@
+
+> claude-multiagent-code-review-starter@1.0.0 dev
+> tsx src/main.ts octocat Hello-World 1
+
+🔐 Using Anthropic API authentication
+📝 Reviewing octocat/Hello-World PR #1
+2026-12-02 05:35:24 [[32minfo[39m]: Starting code review
+{
+  "service": "code-review-system",
+  "owner": "octocat",
+  "repo": "Hello-World",
+  "prNumber": 1
+}
+2026-12-02 05:35:24 [[32minfo[39m]: Starting PR review
+{
+  "service": "code-review-system",
+  "owner": "octocat",
+  "repo": "Hello-World",
+  "prNumber": 1
+}
+2026-12-02 05:36:10 [[33mwarn[39m]: No files found in PR
+{
+  "service": "code-review-system",
+  "owner": "octocat",
+  "repo": "Hello-World",
+  "prNumber": 1
+}
+2026-12-02 05:36:10 [[32minfo[39m]: PR review completed successfully
+{
+  "service": "code-review-system",
+  "owner": "octocat",
+  "repo": "Hello-World",
+  "prNumber": 1,
+  "score": 0,
+  "duration": 46220
+}
+2026-12-02 05:36:10 [[32minfo[39m]: Code review completed
+{
+  "service": "code-review-system",
+  "owner": "octocat",
+  "repo": "Hello-World",
+  "prNumber": 1,
+  "score": 0,
+  "duration": 46221,
+  "status": "success"
+}
+
+✅ Review Complete!
+
+📊 Summary:
+  Overall Score: 0/100
+  Files Reviewed: 0
+  Critical Issues: 0
+  Missing Tests: 0
+  Refactoring Opportunities: 0
+
+📄 Reports saved:
+  Markdown: /voc/work/py3.10-exercises/cd14715-claude-code-classroom/project/starter/reports/octocat-Hello-World-1-2026-12-02T05-36-10.md
+  HTML:     /voc/work/py3.10-exercises/cd14715-claude-code-classroom/project/starter/reports/octocat-Hello-World-1-2026-12-02T05-36-10.html
+  JSON:     /voc/work/py3.10-exercises/cd14715-claude-code-classroom/project/starter/reports/octocat-Hello-World-1-2026-12-02T05-36-10.json
+
+⏱️  Duration: 46.22s
