@@ -1,0 +1,311 @@
+{
+  "pullRequest": {
+    "owner": "udacity",
+    "repo": "cd14715-simple-todo-app",
+    "number": 2
+  },
+  "fileReviews": [
+    {
+      "file": "src/todo.ts",
+      "codeQuality": {
+        "file": "src/todo.ts",
+        "issues": [
+          {
+            "line": 118,
+            "severity": "critical",
+            "category": "security",
+            "description": "SQL injection vulnerability via template literal string interpolation. The 'keyword' parameter is directly embedded in the SQL LIKE clause without parameterization or sanitization. Attackers can inject malicious SQL like ' OR '1'='1' to bypass query logic or extract unauthorized data.",
+            "suggestion": "Use parameterized queries with placeholders. Replace template literal with db.query('SELECT * FROM todos WHERE title LIKE ? OR description LIKE ?', [`%${keyword}%`, `%${keyword}%`]). This ensures user input is properly escaped and treated as data, not executable SQL code."
+          },
+          {
+            "line": 125,
+            "severity": "critical",
+            "category": "security",
+            "description": "SQL injection vulnerability via string concatenation. The 'completed' parameter is concatenated directly without quotes or parameterization. An attacker can pass '1; DROP TABLE todos; --' to destroy the database or extract sensitive data.",
+            "suggestion": "Use parameterized queries: db.query('SELECT * FROM todos WHERE completed = ?', [completed]). Also validate that 'completed' is a boolean or 0/1 value using type guards or a validation library to prevent invalid inputs."
+          },
+          {
+            "line": 126,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Syntax error: 'return rows as Todo[]()' has invalid function call syntax on the type assertion. Should be 'return rows as Todo[]'. This will cause a TypeScript compilation error and prevent the code from running.",
+            "suggestion": "Remove the '()' from the type assertion: return rows as Todo[];"
+          },
+          {
+            "line": 133,
+            "severity": "critical",
+            "category": "security",
+            "description": "SQL injection vulnerability via template literal. The 'userId' parameter is embedded in the SQL query with single quotes but without escaping. An attacker can inject a quote character to break out: ' OR '1'='1' or use -- for SQL comment injection to bypass authorization checks.",
+            "suggestion": "Use parameterized queries: db.query('SELECT t.* FROM todos t JOIN user_todos ut ON t.id = ut.todo_id WHERE ut.user_id = ?', [userId]). Never concatenate user input directly into SQL strings regardless of quote escaping."
+          },
+          {
+            "line": 134,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Syntax error: 'return rows as Todo[]()' has invalid function call syntax. This is a copy-paste error that will cause TypeScript compilation to fail.",
+            "suggestion": "Remove the '()' from the type assertion: return rows as Todo[];"
+          },
+          {
+            "line": 115,
+            "severity": "high",
+            "category": "best-practice",
+            "description": "No error handling in any of the new async functions. If db.query() throws an exception, errors will propagate uncaught, potentially crashing the application or exposing sensitive database error details to users.",
+            "suggestion": "Wrap database calls in try-catch blocks and handle errors appropriately. Example: try { const rows = await db.query(...); return rows as Todo[]; } catch (error) { logger.error('Failed to search todos', { error, keyword }); throw new ApplicationError('Database query failed'); }"
+          },
+          {
+            "line": 115,
+            "severity": "high",
+            "category": "maintainability",
+            "description": "No input validation on function parameters. The keyword, completed, and userId parameters are used directly without validating type, length, format, or empty values. This can cause performance issues, unexpected behavior, or security problems.",
+            "suggestion": "Add input validation before database queries. Example: if (!keyword || typeof keyword !== 'string' || keyword.length === 0 || keyword.length > 255) { throw new ValidationError('Invalid keyword'); } Use a validation library like zod or yup for robust, maintainable schema validation across all functions."
+          },
+          {
+            "line": 123,
+            "severity": "high",
+            "category": "maintainability",
+            "description": "Incorrect parameter type. The 'completed' parameter is typed as 'string' but semantically represents a boolean completion status. This allows invalid values like 'invalid', 'null', or other strings that shouldn't be valid completion statuses.",
+            "suggestion": "Change parameter type to boolean or enum: export async function searchTodosByStatus(completed: boolean): Promise<Todo[]> or use type: type CompletionStatus = 0 | 1; export async function searchTodosByStatus(completed: CompletionStatus):"
+          },
+          {
+            "line": 115,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Unsafe type assertion. The database returns any rows and type assertion 'as Todo[]' bypasses TypeScript type checking entirely. If the database schema changes or returns unexpected fields, TypeScript won't catch type mismatches.",
+            "suggestion": "Properly type the database response with TypeScript interfaces and runtime validation. Define: interface Todo { id: string; title: string; description: string; completed: boolean; } and use a runtime validator to ensure rows match the interface before returning."
+          },
+          {
+            "line": 115,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "No logging or observability. Database queries have no structured logging for debugging, monitoring query performance, or auditing data access patterns. Failed queries won't be tracked or reported.",
+            "suggestion": "Add structured logging: logger.debug('Executing search query', { keyword, timestamp: Date.now() }); before each query. Log execution time and row count for performance monitoring. Use unique request IDs for tracing across logs."
+          },
+          {
+            "line": 118,
+            "severity": "low",
+            "category": "performance",
+            "description": "Inefficient LIKE query pattern. Using LIKE '%keyword%' performs a full table scan on the todos table instead of using database indexes. For large todo tables with thousands of records, this will have poor performance and high database load.",
+            "suggestion": "Consider using full-text search if supported by your database (MySQL FULLTEXT, PostgreSQL tsearch, or Elasticsearch). Alternatively, implement pagination with LIMIT to prevent returning massive result sets: LIMIT ? OFFSET ? and add database indexes on title and description columns."
+          },
+          {
+            "line": 115,
+            "severity": "info",
+            "category": "best-practice",
+            "description": "Comments explicitly mark code as 'VULNERABLE' and 'DANGEROUS' but vulnerabilities are not fixed. These placeholder comments suggest awareness of security issues but indicate incomplete development or inadequate testing before submission.",
+            "suggestion": "Remove warning comments once issues are properly resolved. Use such comments only during active development as a checklist. Final production code should be secure without warning markers that acknowledge known vulnerabilities."
+          }
+        ],
+        "overallScore": 18,
+        "summary": "CRITICAL ISSUES PRESENT: This PR introduces three SQL injection vulnerabilities affecting all new search functions. User input is directly concatenated into SQL queries without parameterization or sanitization, making the system vulnerable to data theft, modification, or deletion attacks. Additionally, there are syntax errors (invalid Todo[]() casts), missing error handling, no input validation, and poor type safety. This code is not production-ready and poses severe security and stability risks. All SQL queries must be rewritten using parameterized statements immediately before any deployment."
+      },
+      "testCoverage": {
+        "file": "src/todo.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "searchTodos(keyword: string)",
+            "priority": "critical",
+            "reasoning": "New public function that accepts user input and executes database queries. Must have comprehensive test coverage including SQL injection attempts, empty strings, null values, and special characters.",
+            "suggestedTest": "test('searchTodos should prevent SQL injection attacks', async () => { const maliciousInput = \"' OR '1'='1\"; const result = await searchTodos(maliciousInput); expect(result).toEqual([]); }); test('searchTodos should handle empty keyword', async () => { const result = await searchTodos(''); expect(result).toBeDefined(); });"
+          },
+          {
+            "type": "function",
+            "location": "searchTodosByStatus(completed: string)",
+            "priority": "critical",
+            "reasoning": "New public function with severe type confusion (string instead of boolean) and SQL injection vulnerability. Needs tests for valid values (0, 1, 'true', 'false'), invalid values, and SQL injection attempts.",
+            "suggestedTest": "test('searchTodosByStatus should accept boolean values', async () => { const completed = true; const result = await searchTodosByStatus(completed); expect(result).toBeDefined(); }); test('searchTodosByStatus should reject invalid input', async () => { expect(() => searchTodosByStatus('1; DROP TABLE')).toThrow(); });"
+          },
+          {
+            "type": "function",
+            "location": "getTodosByUser(userId: string)",
+            "priority": "critical",
+            "reasoning": "New public function that queries user-specific todos with SQL injection vulnerability. Must validate user authentication/authorization and test SQL injection attempts, non-existent users, and valid user IDs.",
+            "suggestedTest": "test('getTodosByUser should prevent SQL injection in userId', async () => { const maliciousInput = \"admin' --\"; const result = await getTodosByUser(maliciousInput); expect(result).toEqual([]); }); test('getTodosByUser should return todos for valid user', async () => { const result = await getTodosByUser('valid-user-id'); expect(Array.isArray(result)).toBe(true); });"
+          },
+          {
+            "type": "edge-case",
+            "location": "searchTodos - special characters",
+            "priority": "high",
+            "reasoning": "Special characters in search keyword (%, _, \", ') can break SQL LIKE syntax or cause unexpected matching behavior. Need tests for these edge cases.",
+            "suggestedTest": "test('searchTodos should handle special characters in keyword', async () => { const specialChars = \"%'_\\\\; const result = await searchTodos(specialChars); expect(Array.isArray(result)).toBe(true); });"
+          },
+          {
+            "type": "edge-case",
+            "location": "All functions - database errors",
+            "priority": "high",
+            "reasoning": "No tests for database connection failures, query timeouts, or unexpected database responses. These are critical for production reliability.",
+            "suggestedTest": "test('searchTodos should handle database connection errors gracefully', async () => { jest.spyOn(db, 'query').mockRejectedValue(new Error('Connection timeout')); expect(() => searchTodos('test')).rejects.toThrow(DatabaseError); });"
+          },
+          {
+            "type": "edge-case",
+            "location": "searchTodos - very long keywords",
+            "priority": "medium",
+            "reasoning": "No validation on keyword length. Very long keywords could cause performance issues or buffer overflows. Need tests for maximum length handling.",
+            "suggestedTest": "test('searchTodos should limit keyword length', async () => { const longKeyword = 'a'.repeat(10000); const result = await searchTodos(longKeyword); expect(result).toBeDefined(); // Should either truncate or reject });"
+          },
+          {
+            "type": "edge-case",
+            "location": "All functions - null/undefined parameters",
+            "priority": "medium",
+            "reasoning": "No null checks on parameters. Passing null or undefined could cause runtime errors.",
+            "suggestedTest": "test('searchTodos should reject null keyword', async () => { expect(() => searchTodos(null as any)).rejects.toThrow(ValidationError); }); test('getTodosByUser should reject undefined userId', async () => { expect(() => getTodosByUser(undefined as any)).rejects.toThrow(); });"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "The three new functions (searchTodos, searchTodosByStatus, getTodosByUser) have ZERO test coverage. This is critical as these functions handle user input for database queries and contain known vulnerabilities. Required test coverage includes: SQL injection attack attempts (highest priority), edge cases (empty values, special characters, very long inputs), database error handling, and input validation. All new functions must have unit tests before merging. Consider adding integration tests to verify actual database query behavior. The PR should not be merged without comprehensive test coverage for security-critical functions."
+      },
+      "refactorings": {
+        "file": "src/todo.ts",
+        "suggestions": [
+          {
+            "type": "simplify",
+            "location": "searchTodos, searchTodosByStatus, getTodosByUser (all three functions)",
+            "impact": "high",
+            "description": "Replace string concatenation and template literals with parameterized queries. This is the standard defense against SQL injection attacks.",
+            "before": "const query = `SELECT * FROM todos WHERE title LIKE '%${keyword}%' OR description LIKE '%${keyword}%'`;\nconst rows = await db.query(query);\nreturn rows as Todo[];",
+            "after": "const searchTerm = `%${keyword}%`;\nconst query = `SELECT * FROM todos WHERE title LIKE ? OR description LIKE ?`;\nconst rows = await db.query(query, [searchTerm, searchTerm]);\nreturn rows as Todo[];",
+            "benefits": "Parameterized queries prevent SQL injection by separating query logic from data. This is the industry standard for secure database access. Eliminates one of the three critical vulnerabilities in this PR."
+          },
+          {
+            "type": "extract-function",
+            "location": "searchTodos, searchTodosByStatus, getTodosByUser (common pattern)",
+            "impact": "high",
+            "description": "Extract the repeated database query execution pattern into a reusable helper function. All three functions follow: build query → execute → return results. This duplication should be centralized.",
+            "before": "export async function searchTodos(keyword: string): Promise<Todo[]> {\n  const query = `SELECT ...`;\n  const rows = await db.query(query);\n  return rows as Todo[];\n}\nexport async function getTodosByUser(userId: string): Promise<Todo[]> {\n  const query = `SELECT ...`;\n  const rows = await db.query(query);\n  return rows as Todo[];\n}",
+            "after": "private async function queryTodos(sql: string, params: unknown[] = []): Promise<Todo[]> {\n  try {\n    const rows = await db.query(sql, params);\n    return rows as Todo[];\n  } catch (error) {\n    logger.error('Database query failed', { sql, error });\n    throw new DatabaseError('Failed to query todos', { cause: error });\n  }\n}\nexport async function searchTodos(keyword: string): Promise<Todo[]> {\n  const searchTerm = `%${keyword}%`;\n  const query = `SELECT * FROM todos WHERE title LIKE ? OR description LIKE ?`;\n  return queryTodos(query, [searchTerm, searchTerm]);\n}",
+            "benefits": "Reduces code duplication from 3 functions to 1. Centralizes error handling and logging. Single point of change for query improvements. Improves maintainability and follows DRY principle. Easier to add caching, monitoring, or rate limiting."
+          },
+          {
+            "type": "simplify",
+            "location": "searchTodosByStatus and getTodosByUser return statements",
+            "impact": "high",
+            "description": "Fix syntax errors in type assertions. Both functions incorrectly use 'Todo[]()' which attempts to call an array as a function.",
+            "before": "return rows as Todo[]();",
+            "after": "return rows as Todo[];",
+            "benefits": "Fixes TypeScript compilation errors that would prevent code from running. Maintains correct type safety without invalid syntax."
+          },
+          {
+            "type": "rename",
+            "location": "searchTodosByStatus parameter 'completed'",
+            "impact": "medium",
+            "description": "Parameter 'completed' is typed as string but represents a boolean status. Rename to 'isCompleted' and change type from string to boolean.",
+            "before": "export async function searchTodosByStatus(completed: string): Promise<Todo[]> {",
+            "after": "export async function searchTodosByStatus(isCompleted: boolean): Promise<Todo[]> {",
+            "benefits": "Improves code readability and makes function signature self-documenting. Prevents type confusion. Enables better IDE autocompletion. Type checking ensures only valid boolean values are passed."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "searchTodos, searchTodosByStatus, getTodosByUser (architecture)",
+            "impact": "high",
+            "description": "Apply Repository Pattern to encapsulate all database access logic in a dedicated class. This provides better testability, separation of concerns, and easier dependency injection for mocking.",
+            "before": "export async function searchTodos(keyword: string): Promise<Todo[]> {\n  const query = `SELECT ...`;\n  const rows = await db.query(query, params);\n  return rows as Todo[];\n}",
+            "after": "export class TodoRepository {\n  constructor(private db: Database, private logger: Logger) {}\n\n  async search(keyword: string): Promise<Todo[]> {\n    return this.queryTodos(`SELECT * FROM todos WHERE title LIKE ? OR description LIKE ?`, [`%${keyword}%`, `%${keyword}%`]);\n  }\n\n  async findByStatus(isCompleted: boolean): Promise<Todo[]> {\n    return this.queryTodos(`SELECT * FROM todos WHERE completed = ?`, [isCompleted]);\n  }\n\n  async findByUserId(userId: string): Promise<Todo[]> {\n    return this.queryTodos(`SELECT t.* FROM todos t JOIN user_todos ut ON t.id = ut.todo_id WHERE ut.user_id = ?`, [userId]);\n  }\n\n  private async queryTodos(sql: string, params: unknown[] = []): Promise<Todo[]> {\n    try {\n      return await this.db.query(sql, params) as Todo[];\n    } catch (error) {\n      this.logger.error('Todo query failed', { sql, error });\n      throw new DatabaseError('Failed to query todos');\n    }\n  }\n}",
+            "benefits": "Repository Pattern provides clean separation between domain logic and data access layer. Enables easy unit testing through dependency injection and mocking. Centralizes all database logic in one place. Easier to swap database implementations. Method names become semantic (search, findByStatus, findByUserId) instead of generic functions."
+          },
+          {
+            "type": "modernize",
+            "location": "All three functions (input validation)",
+            "impact": "high",
+            "description": "Add input validation and parameter sanitization before database queries. Use modern validation libraries or type guards to prevent invalid data.",
+            "before": "export async function searchTodos(keyword: string): Promise<Todo[]> {\n  const query = `SELECT * FROM todos WHERE title LIKE ? OR description LIKE ?`;\n  const rows = await db.query(query, [searchTerm, searchTerm]);\n  return rows as Todo[];\n}",
+            "after": "export async function searchTodos(keyword: string): Promise<Todo[]> {\n  if (!keyword || typeof keyword !== 'string' || keyword.trim().length === 0) {\n    throw new ValidationError('Search keyword must be a non-empty string');\n  }\n  const sanitizedKeyword = keyword.trim().substring(0, 255); // Limit to 255 chars\n  const searchTerm = `%${sanitizedKeyword}%`;\n  const query = `SELECT * FROM todos WHERE title LIKE ? OR description LIKE ?`;\n  return queryTodos(query, [searchTerm, searchTerm]);\n}",
+            "benefits": "Input validation prevents invalid data from reaching the database. Improves error messages for API consumers. Provides early feedback on bad inputs. Sanitization (length limits) prevents DoS attacks through extremely long search strings. Prevents null/undefined from causing runtime errors."
+          }
+        ],
+        "summary": "Priority refactoring opportunities: (1) CRITICAL: Switch all queries to parameterized queries to eliminate SQL injection vulnerabilities, (2) HIGH: Extract common query pattern to DRY helper function and centralize error handling, (3) HIGH: Fix syntax errors (Todo[]() → Todo[]), (4) MEDIUM: Improve parameter types and names (completed: string → isCompleted: boolean), (5) MEDIUM: Add input validation on all parameters, (6) MEDIUM-LONG-TERM: Implement Repository Pattern for better architecture and testability. These refactorings will improve security significantly, reduce code duplication, improve maintainability, and enable proper testing."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 1,
+    "overallScore": 18,
+    "criticalIssues": 3,
+    "highPriorityTests": 7,
+    "refactoringOpportunities": 6
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Security",
+      "description": "URGENT: Replace all SQL query string concatenation with parameterized queries. The PR introduces three SQL injection vulnerabilities in searchTodos(), searchTodosByStatus(), and getTodosByUser() functions. User input is directly embedded in SQL queries without sanitization, allowing attackers to execute arbitrary SQL commands, steal data, or delete the database. This is a critical security vulnerability that must be fixed before merging.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Testing",
+      "description": "Add comprehensive unit test coverage for all three new functions before merging. Zero test coverage exists for security-critical functions. Tests must include: SQL injection attack attempts, edge cases (empty strings, special characters, null values), database error handling, and input validation tests. These functions should not be deployed to production without test coverage.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Bug Fix",
+      "description": "Fix TypeScript syntax errors in searchTodosByStatus() and getTodosByUser() functions. Both have invalid return statements using 'rows as Todo[]()' which attempts to call an array as a function. This will cause compilation failures and prevent code from running.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Code Quality",
+      "description": "Add error handling and logging to all database query functions. Currently, any database error will propagate uncaught, potentially crashing the application or exposing sensitive error details. Implement try-catch blocks with structured logging for debugging and monitoring.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Type Safety",
+      "description": "Fix type inconsistencies: (1) searchTodosByStatus accepts 'completed: string' but should be 'boolean' or 'CompletionStatus' enum, (2) Use proper type validation instead of 'as Todo[]' type assertions to catch type mismatches at runtime.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Input Validation",
+      "description": "Add input validation for all parameters before database queries. Functions should validate keyword length, userId format, and completed value type to prevent invalid data from reaching the database and to protect against DoS attacks.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Duplication",
+      "description": "Extract the repeated database query execution pattern into a reusable helper function. All three functions follow the same pattern: build query → execute → return results. This should be centralized to reduce duplication and improve maintainability.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Architecture",
+      "description": "Consider implementing the Repository Pattern to encapsulate all database access logic in a dedicated class. This would improve testability through dependency injection, provide clean separation of concerns, and make it easier to swap database implementations.",
+      "files": [
+        "src/todo.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Performance",
+      "description": "Optimize database queries: (1) LIKE '%keyword%' performs full table scans, consider full-text search or indexed search columns, (2) Add LIMIT/OFFSET for pagination to prevent returning massive result sets, (3) Add query execution logging to monitor performance.",
+      "files": [
+        "src/todo.ts"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2024-12-19T10:30:00Z",
+    "duration": 45,
+    "agentVersions": {
+      "code-quality-analyzer": "1.0",
+      "test-coverage-analyzer": "1.0",
+      "refactoring-suggester": "1.0"
+    }
+  }
+}

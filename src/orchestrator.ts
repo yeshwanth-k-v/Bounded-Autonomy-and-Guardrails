@@ -47,8 +47,8 @@ export class CodeReviewOrchestrator {
   private model: string;
 
   constructor(options: OrchestratorOptions = {}) {
-    this.timeoutMs = options.timeoutMs ?? 300000;
-    this.maxRetries = options.maxRetries ?? 1;
+    this.timeoutMs = options.timeoutMs ?? 600000; // 10 minutes - increased for GitHub API calls and analysis
+    this.maxRetries = options.maxRetries ?? 3; // Increased for more robust handling
     this.model =
       options.model ||
       process.env.ANTHROPIC_MODEL ||
@@ -70,11 +70,8 @@ export class CodeReviewOrchestrator {
         `Starting review for ${owner}/${repo}#${prNumber}`
       );
 
-      const orchestratorPrompt = buildOrchestratorPrompt(
-        owner,
-        repo,
-        prNumber
-      );
+      const orchestratorPrompt = buildOrchestratorPrompt(owner, repo, prNumber);
+      logger.info(`Orchestrator prompt: ${orchestratorPrompt.substring(0, 100)}...`);
 
       // Apply retry logic with exponential backoff for transient failures
       const report = await withRetry(
@@ -129,7 +126,9 @@ private async executeOrchestratorQuery(
           'Skill'
         ],
 
-        mcpServers: mcpServersConfig,
+        mcpServers: {
+  github: mcpServersConfig.github
+},
 
         agents: {
           'code-quality-analyzer': codeQualityAnalyzer,
@@ -169,6 +168,8 @@ private async executeOrchestratorQuery(
         `Starting review for ${owner}/${repo} PR #${prNumber}`
       );
 
+      logger.info(`SDK Options - Model: ${sdkOptions.model}, Agents: ${Object.keys(sdkOptions.agents || {}).join(', ')}, MCP Servers: ${Object.keys(sdkOptions.mcpServers || {}).join(', ')}`);
+
       try {
         for await (
           const result of query({
@@ -187,6 +188,8 @@ private async executeOrchestratorQuery(
           }
 
           if (result.type === 'result') {
+            logger.info(`Result received - subtype: ${result.subtype}, is_error: ${result.is_error}`);
+
             if (
               result.subtype !== 'success' ||
               result.is_error
@@ -211,6 +214,11 @@ private async executeOrchestratorQuery(
             logger.info(
               `SDK completed in ${result.duration_ms}ms`
             );
+
+            if (structuredOutput) {
+              logger.info(`Structured output received - fileReviews count: ${(structuredOutput as any)?.fileReviews?.length || 0}`);
+              logger.debug(`Structured output: ${JSON.stringify(structuredOutput).substring(0, 500)}`);
+            }
           }
         }
       } finally {

@@ -69,26 +69,49 @@ export async function withRetry<T>(
 ): Promise<T> {
   let lastError: Error | null = null;
 
+  const permanentErrors = [
+    ErrorCodes.INVALID_CONFIG,
+    ErrorCodes.MISSING_API_KEY,
+    ErrorCodes.MISSING_GITHUB_TOKEN
+  ];
+
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       return await fn();
     } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
+      lastError = error instanceof Error
+        ? error
+        : new Error(String(error));
+
+      // Do not retry permanent configuration errors
+      if (
+        error instanceof ReviewError &&
+        permanentErrors.includes(error.code as ErrorCode)
+      ) {
+        throw error;
+      }
 
       if (attempt < maxRetries) {
         const backoff = delayMs * Math.pow(2, attempt - 1);
         const jitter = Math.random() * 100;
         const totalDelay = backoff + jitter;
 
-        await new Promise(resolve => setTimeout(resolve, totalDelay));
+        await new Promise(resolve =>
+          setTimeout(resolve, totalDelay)
+        );
       }
     }
   }
 
   throw new ReviewError(
-    `Retry exhausted after ${maxRetries} attempts: ${lastError?.message || 'Unknown error'}`,
+    `Retry exhausted after ${maxRetries} attempts: ${
+      lastError?.message || 'Unknown error'
+    }`,
     ErrorCodes.RETRY_EXHAUSTED,
-    { maxRetries, lastError: lastError?.message }
+    {
+      maxRetries,
+      lastError
+    }
   );
 }
 

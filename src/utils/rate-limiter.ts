@@ -55,22 +55,38 @@ export class RateLimiter {
    * @param estimatedTokens - Estimated tokens for this request
    */
   async acquire(estimatedTokens: number = 1000): Promise<void> {
-    // Wait for a concurrent slot if at capacity
-    if (this.activeRequests >= this.config.maxConcurrent) {
-      await this.waitForSlot();
+  while (true) {
+    this.pruneOldRecords();
+
+    const requestsInWindow = this.requestHistory.length;
+    const tokensInWindow = this.requestHistory.reduce(
+      (sum, r) => sum + r.tokens,
+      0
+    );
+
+    const canAcquire =
+      this.activeRequests < this.config.maxConcurrent &&
+      requestsInWindow < this.config.maxRequestsPerMinute &&
+      tokensInWindow + estimatedTokens <= this.config.maxTokensPerMinute;
+
+    if (canAcquire) {
+      // Reserve immediately
+      this.activeRequests++;
+
+      this.requestHistory.push({
+        timestamp: Date.now(),
+        tokens: estimatedTokens
+      });
+
+      return;
     }
 
-    // Wait for rate limits to allow this request
-    await this.waitForRateLimit(estimatedTokens);
-
-    // Record this request
-    this.activeRequests++;
-    this.requestHistory.push({
-      timestamp: Date.now(),
-      tokens: estimatedTokens
-    });
+    await Promise.race([
+      this.waitForSlot(),
+      this.waitForRateLimit(estimatedTokens)
+    ]);
   }
-
+}
   /**
    * Release a request slot after completion
    * @param actualTokens - Actual tokens used (updates estimate)
@@ -158,32 +174,40 @@ export class RateLimiter {
    *
    * @param estimatedTokens - Estimated tokens for the request
    */
-  private async waitForRateLimit(estimatedTokens: number): Promise<void> {
-    while (!this.canProceed(estimatedTokens)) {
-      this.pruneOldRecords();
+  private async waitForRateLimit(
+  estimatedTokens: number
+): Promise<void> {
+  this.pruneOldRecords();
 
-      if (this.requestHistory.length === 0) {
-        break;
-      }
-
-      // Calculate how long to wait until the oldest request expires
-      const oldestRecord = this.requestHistory[0];
-      if (!oldestRecord) {
-        break;
-      }
-
-      const oldestTimestamp = oldestRecord.timestamp;
-      const expirationTime = oldestTimestamp + 60000;
-      const now = Date.now();
-      let waitTime = expirationTime - now + 100; // Add 100ms buffer
-
-      // Ensure reasonable wait time
-      waitTime = Math.max(100, Math.min(waitTime, 5000));
-
-      // Sleep for the calculated duration
-      await new Promise(resolve => setTimeout(resolve, waitTime));
-    }
+  if (this.requestHistory.length === 0) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    return;
   }
+
+  const oldestRecord = this.requestHistory[0];
+
+  if (!oldestRecord) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    return;
+  }
+
+  const expirationTime =
+    oldestRecord.timestamp + 60000;
+
+  const now = Date.now();
+
+  let waitTime =
+    expirationTime - now + 100;
+
+  waitTime = Math.max(
+    100,
+    Math.min(waitTime, 5000)
+  );
+
+  await new Promise(resolve =>
+    setTimeout(resolve, waitTime)
+  );
+}
 
   /**
    * Remove request records older than 60 seconds (sliding window)
@@ -210,13 +234,25 @@ export function withRateLimit<T>(
   estimatedTokens: number = 1000
 ): Promise<T> {
   return new Promise(async (resolve, reject) => {
+    let acquired = false;
+
     try {
       await rateLimiter.acquire(estimatedTokens);
+
+      acquired = true;
+
       const result = await fn();
-      rateLimiter.release();
+
+      if (acquired) {
+        rateLimiter.release();
+      }
+
       resolve(result);
     } catch (error) {
-      rateLimiter.release();
+      if (acquired) {
+        rateLimiter.release();
+      }
+
       reject(error);
     }
   });

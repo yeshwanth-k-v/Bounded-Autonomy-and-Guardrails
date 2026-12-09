@@ -1,0 +1,21 @@
+{
+  "pullRequest": {
+    "owner": "user",
+    "repo": "repo",
+    "number": 1
+  },
+  "fileReviews": [],
+  "summary": {
+    "totalFiles": 0,
+    "overallScore": 0,
+    "criticalIssues": 0,
+    "highPriorityTests": 0,
+    "refactoringOpportunities": 0
+  },
+  "recommendations": [],
+  "metadata": {
+    "analyzedAt": "2024-01-01T00:00:00Z",
+    "duration": 0,
+    "agentVersions": {}
+  }
+}

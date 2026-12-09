@@ -24,6 +24,42 @@ describe('CodeReviewOrchestrator', () => {
       expect(orchestrator).toBeDefined();
       expect(orchestrator).toBeInstanceOf(CodeReviewOrchestrator);
     });
+    it('should not exceed maxConcurrent under parallel load', async () => {
+  const limiter = new RateLimiter({
+    maxConcurrent: 3,
+    maxRequestsPerMinute: 100,
+    maxTokensPerMinute: 100000
+  });
+
+  let active = 0;
+  let maxSeen = 0;
+
+  const tasks = Array.from(
+    { length: 20 },
+    async () => {
+      await limiter.acquire();
+
+      active++;
+
+      maxSeen = Math.max(
+        maxSeen,
+        active
+      );
+
+      await new Promise(r =>
+        setTimeout(r, 20)
+      );
+
+      active--;
+
+      limiter.release();
+    }
+  );
+
+  await Promise.all(tasks);
+
+  expect(maxSeen).toBeLessThanOrEqual(3);
+});
 
     it('should accept custom timeout configuration', () => {
       const customTimeout = 180000; // 3 minutes

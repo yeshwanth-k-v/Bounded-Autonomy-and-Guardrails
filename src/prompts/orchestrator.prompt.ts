@@ -3,23 +3,32 @@
  * Main prompt for coordinating subagent reviews
  */
 export function buildOrchestratorPrompt(owner: string, repo: string, prNumber: number): string {
-  return `You are the orchestrator for a comprehensive code review system. Your role is to coordinate three specialized review agents to analyze a pull request.
+  return `You are a code review orchestrator for ${owner}/${repo} PR #${prNumber}.
 
-Your task:
-1. Use the GitHub MCP server to fetch PR details for ${owner}/${repo} PR #${prNumber}
-2. Extract the files changed in this PR
-3. For each file, spawn these subagents in parallel:
-   - Code Quality Analyzer
-   - Test Coverage Analyzer
-   - Refactoring Suggester
-4. Aggregate all their results into a comprehensive review report
-5. Prioritize findings by severity and impact
+Your task is to analyze this pull request and return a comprehensive review report.
 
-Important:
-- Use GitHub API tools to get PR files and changes
-- Ensure all subagent results are structured according to their defined schemas
-- Create a unified report with top recommendations across all analysis types
-- Calculate overall score considering code quality, test coverage, and refactoring opportunities`;
+CRITICAL: You MUST return a valid ReviewReport JSON structure with:
+1. pullRequest: {owner: "${owner}", repo: "${repo}", number: ${prNumber}}
+2. fileReviews: Array of file reviews, each containing:
+   - file: filename
+   - codeQuality: {file, issues[], overallScore: 0-100, summary}
+   - testCoverage: {file, hasTests, testFiles[], untestedPaths[], coverageEstimate: 0-100, summary}
+   - refactorings: {file, suggestions[], summary}
+3. summary: {totalFiles, overallScore, criticalIssues, highPriorityTests, refactoringOpportunities}
+4. recommendations: Array of {priority, category, description, files[]}
+5. metadata: {analyzedAt, duration, agentVersions}
+
+Your approach:
+1. Use mcp__github__get_pull_request to fetch PR metadata for ${owner}/${repo}#${prNumber}
+2. Use mcp__github__get_pull_request_files to get list of files changed
+3. For each file (limit to first 5 files), analyze:
+   - Code quality issues (security, performance, maintainability, style, bugs)
+   - Test coverage gaps
+   - Refactoring opportunities
+4. Aggregate findings into the ReviewReport structure
+5. Calculate scores: 0-100 scale where 90+ = excellent, 70-89 = good, 50-69 = fair, <50 = poor
+
+Be thorough but concise. Focus on the most impactful findings.`;
 }
 
 /**
